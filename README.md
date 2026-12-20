@@ -12,9 +12,11 @@ Mirror of [android.googlesource.com/kernel/common](https://android.googlesource.
 
 The workflow [`.github/workflows/sync-kernel.yml`](.github/workflows/sync-kernel.yml):
 
-- runs daily at 03:00 UTC,
 - can be triggered manually from the **Actions** tab (optional `ref` input),
-- clones the selected upstream branch and force-pushes it to the same-named branch in this repository.
+- clones the selected upstream branch (full history),
+- pushes commits oldest-to-newest in batches of 20,000 commits,
+- resumes from the last pushed batch if interrupted,
+- force-pushes the final upstream tip to the same-named branch in this repository.
 
 Manual run with GitHub CLI:
 

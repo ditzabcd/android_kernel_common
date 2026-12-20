@@ -23,9 +23,10 @@ jobs:
     env:
       UPSTREAM_URL: https://android.googlesource.com/kernel/common
       TARGET_BRANCH: ${{ inputs.ref || 'android16-6.12-2025-12' }}
+      BATCH_SIZE: "20000"
       GIT_TERMINAL_PROMPT: "0"
     steps:
-      - name: Mirror upstream branch to GitHub
+      - name: Mirror upstream branch to GitHub (in commit batches)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -33,11 +34,70 @@ jobs:
 
           echo "${UPSTREAM_URL} @ ${TARGET_BRANCH} -> ${GITHUB_REPOSITORY} @ ${TARGET_BRANCH}"
 
+          # Full history of the single upstream branch (no working tree needed)
           git clone --single-branch --branch "${TARGET_BRANCH}" --no-checkout "${UPSTREAM_URL}" src
           cd src
 
           git remote add mirror "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
 
-          git push --force mirror "HEAD:refs/heads/${TARGET_BRANCH}"
+          # Oldest -> newest order, so every batch fast-forwards from the previous one
+          git rev-list --reverse HEAD > "$RUNNER_TEMP/commits.txt"
+          TOTAL="$(wc -l < "$RUNNER_TEMP/commits.txt")"
+          echo "Total commits: ${TOTAL} | batch size: ${BATCH_SIZE}"
 
-          echo "Synced ${TARGET_BRANCH} at $(git rev-parse HEAD)"
+          # Resume from the last batch already pushed to GitHub (if any)
+          RESUME_LINE=0
+          REMOTE_SHA="$(git ls-remote mirror "refs/heads/${TARGET_BRANCH}" | awk '{print $1}')"
+          if [ -n "${REMOTE_SHA}" ]; then
+            if git cat-file -e "${REMOTE_SHA}^{commit}" 2>/dev/null; then
+              FOUND_LINE="$(grep -n "^${REMOTE_SHA}$" "$RUNNER_TEMP/commits.txt" | cut -d: -f1 || true)"
+              if [ -n "${FOUND_LINE}" ]; then
+                RESUME_LINE="${FOUND_LINE}"
+                echo "Remote ${TARGET_BRANCH} is at upstream commit #${RESUME_LINE}/${TOTAL} (${REMOTE_SHA}); resuming"
+              else
+                echo "Remote ${TARGET_BRANCH} (${REMOTE_SHA}) is not an ancestor of upstream; restarting from first batch"
+              fi
+            else
+              echo "Remote ${TARGET_BRANCH} (${REMOTE_SHA}) not available locally; restarting from first batch"
+            fi
+          else
+            echo "Remote branch ${TARGET_BRANCH} does not exist yet; starting from first batch"
+          fi
+
+          # Batch boundary positions: BATCH_SIZE, 2*BATCH_SIZE, ..., TOTAL
+          awk -v batch="${BATCH_SIZE}" -v resume="${RESUME_LINE}" -v total="${TOTAL}" 'BEGIN {
+            for (pos = batch; pos < total; pos += batch) if (pos > resume) print pos
+            if (total > resume) print total
+          }' > "$RUNNER_TEMP/boundaries.txt"
+
+          BATCH_NO=0
+          while read -r POS; do
+            BATCH_NO=$((BATCH_NO + 1))
+            SHA="$(sed -n "${POS}p" "$RUNNER_TEMP/commits.txt")"
+            echo "::group::Batch ${BATCH_NO}: commits 1..${POS}/${TOTAL} (${SHA})"
+
+            PUSHED=0
+            for ATTEMPT in 1 2 3; do
+              if git push --force mirror "${SHA}:refs/heads/${TARGET_BRANCH}"; then
+                PUSHED=1
+                break
+              fi
+              echo "Push failed (attempt ${ATTEMPT}/3), retrying in $((ATTEMPT * 15))s..."
+              sleep $((ATTEMPT * 15))
+            done
+
+            if [ "${PUSHED}" -ne 1 ]; then
+              echo "Failed to push batch ending at commit #${POS} (${SHA})" >&2
+              exit 1
+            fi
+            echo "::endgroup::"
+            echo "Pushed commits 1..${POS}/${TOTAL}"
+          done < "$RUNNER_TEMP/boundaries.txt"
+
+          FINAL_SHA="$(git rev-parse HEAD)"
+          PUSHED_SHA="$(git ls-remote mirror "refs/heads/${TARGET_BRANCH}" | awk '{print $1}')"
+          if [ "${PUSHED_SHA}" != "${FINAL_SHA}" ]; then
+            echo "Verification failed: remote ${TARGET_BRANCH}=${PUSHED_SHA}, expected ${FINAL_SHA}" >&2
+            exit 1
+          fi
+          echo "Synced ${TARGET_BRANCH} at ${FINAL_SHA} (${TOTAL} commits)"
