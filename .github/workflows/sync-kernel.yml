@@ -4,17 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: "Upstream branch to mirror from android.googlesource.com/kernel/common"
+        description: "Upstream branch from android.googlesource.com/kernel/common"
         required: true
         default: "android16-6.12-2025-12"
         type: string
-  schedule:
-    # Daily at 03:00 UTC
-    - cron: "0 3 * * *"
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/sync-kernel.yml"
 
 concurrency:
   group: sync-${{ inputs.ref || 'android16-6.12-2025-12' }}
@@ -38,15 +31,13 @@ jobs:
         run: |
           set -euo pipefail
 
-          echo "Mirroring ${UPSTREAM_URL} @ ${TARGET_BRANCH} -> ${GITHUB_REPOSITORY} @ ${TARGET_BRANCH}"
+          echo "${UPSTREAM_URL} @ ${TARGET_BRANCH} -> ${GITHUB_REPOSITORY} @ ${TARGET_BRANCH}"
 
-          # Full history single-branch clone, no working tree checkout needed
           git clone --single-branch --branch "${TARGET_BRANCH}" --no-checkout "${UPSTREAM_URL}" src
           cd src
 
           git remote add mirror "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
 
-          # Mirror branch; force in case upstream rewrote history
           git push --force mirror "HEAD:refs/heads/${TARGET_BRANCH}"
 
           echo "Synced ${TARGET_BRANCH} at $(git rev-parse HEAD)"
