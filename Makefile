@@ -438,7 +438,7 @@ HOST_LFS_CFLAGS := $(shell getconf LFS_CFLAGS 2>/dev/null)
 HOST_LFS_LDFLAGS := $(shell getconf LFS_LDFLAGS 2>/dev/null)
 HOST_LFS_LIBS := $(shell getconf LFS_LIBS 2>/dev/null)
 
-CCACHE := $(shell which ccache)
+CCACHE := $(shell which ccache 2>/dev/null)
 
 ifneq ($(LLVM),)
 ifneq ($(filter %/,$(LLVM)),)
@@ -447,11 +447,11 @@ else ifneq ($(filter -%,$(LLVM)),)
 LLVM_SUFFIX := $(LLVM)
 endif
 
-HOSTCC	= $(CCACHE) $(LLVM_PREFIX)clang$(LLVM_SUFFIX)
-HOSTCXX	= $(CCACHE) $(LLVM_PREFIX)clang++$(LLVM_SUFFIX)
+HOSTCC	= $(if $(CCACHE),$(CCACHE) )$(LLVM_PREFIX)clang$(LLVM_SUFFIX)
+HOSTCXX	= $(if $(CCACHE),$(CCACHE) )$(LLVM_PREFIX)clang++$(LLVM_SUFFIX)
 else
-HOSTCC	= $(CCACHE) gcc
-HOSTCXX	= $(CCACHE) g++
+HOSTCC	= $(if $(CCACHE),$(CCACHE) )gcc
+HOSTCXX	= $(if $(CCACHE),$(CCACHE) )g++
 endif
 HOSTRUSTC = rustc
 HOSTPKG_CONFIG	= pkg-config
@@ -496,7 +496,7 @@ KBUILD_PROCMACROLDFLAGS := $(or $(PROCMACROLDFLAGS),$(KBUILD_HOSTLDFLAGS))
 # Make variables (CC, etc...)
 CPP		= $(CC) -E
 ifneq ($(LLVM),)
-CC		= $(CCACHE) $(LLVM_PREFIX)clang$(LLVM_SUFFIX)
+CC		= $(if $(CCACHE),$(CCACHE) )$(LLVM_PREFIX)clang$(LLVM_SUFFIX)
 LD		= $(LLVM_PREFIX)ld.lld$(LLVM_SUFFIX)
 AR		= $(LLVM_PREFIX)llvm-ar$(LLVM_SUFFIX)
 NM		= $(LLVM_PREFIX)llvm-nm$(LLVM_SUFFIX)
@@ -507,7 +507,7 @@ STRIP		= $(LLVM_PREFIX)llvm-strip$(LLVM_SUFFIX)
 LLVM_LINK	= $(LLVM_PREFIX)llvm-link$(LLVM_SUFFIX)
 LLVM_AS		= $(LLVM_PREFIX)llvm-as$(LLVM_SUFFIX)
 else
-CC		= $(CCACHE) $(CROSS_COMPILE)gcc
+CC		= $(if $(CCACHE),$(CCACHE) )$(CROSS_COMPILE)gcc
 LD		= $(CROSS_COMPILE)ld
 AR		= $(CROSS_COMPILE)ar
 NM		= $(CROSS_COMPILE)nm
