@@ -866,6 +866,11 @@ struct task_struct {
 	int				normal_prio;
 	unsigned int			rt_priority;
 
+#ifdef CONFIG_SYSVIPC
+	ANDROID_KABI_IGNORE(0, struct sysv_sem sysvsem);
+	ANDROID_KABI_IGNORE(1, struct sysv_shm sysvshm);
+#endif
+
 	struct sched_entity		se;
 	struct sched_rt_entity		rt;
 	struct sched_dl_entity		dl;
@@ -1173,8 +1178,9 @@ struct task_struct {
 	struct nameidata		*nameidata;
 
 #ifdef CONFIG_SYSVIPC
-	struct sysv_sem			sysvsem;
-	struct sysv_shm			sysvshm;
+	/* Relocated to the alignment hole before @se to preserve GKI KMI. */
+	/* struct sysv_sem		sysvsem; */
+	/* struct sysv_shm		sysvshm; */
 #endif
 #ifdef CONFIG_DETECT_HUNG_TASK
 	unsigned long			last_switch_count;
