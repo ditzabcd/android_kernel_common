@@ -1,0 +1,61 @@
+name: Prepare X6886 clean source
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Source fork branch to update
+        required: true
+        default: x6886-clean
+permissions:
+  contents: write
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+          fetch-depth: 0
+      - name: Revert BORE and POC source commits
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add mahiro https://github.com/usermahiro/android_kernel_common.git
+          git fetch --no-tags mahiro 6.12
+          git revert --no-edit 999adcfeb795fcfec9ea30028a8fe2a2c60abfae
+          git revert --no-edit d6b419c610b17669617099d06ffc0cc3eb2dd151
+      - name: Integrate pinned VoidZMount source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --filter=blob:none https://github.com/ditzabcd/VoidZMount.git /tmp/voidzmount
+          git -C /tmp/voidzmount checkout dab7642911272ec64a9bfe4c5d18d3b250d5ff4c
+          test -f common/fs/Makefile
+          test -f common/fs/Kconfig
+          install -d common/fs/voidzmount
+          for f in Kconfig Makefile voidzmount.c voidzmount.h; do
+            install -m 0644 "/tmp/voidzmount/src/$f" "common/fs/voidzmount/$f"
+          done
+          grep -q 'obj-$(CONFIG_VOIDZMOUNT) += voidzmount/' common/fs/Makefile || printf '\nobj-$(CONFIG_VOIDZMOUNT) += voidzmount/\n' >> common/fs/Makefile
+          grep -q 'source "fs/voidzmount/Kconfig"' common/fs/Kconfig || sed -i '/^endmenu/i source "fs/voidzmount/Kconfig"' common/fs/Kconfig
+      - name: Verify source removals and replacement
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e common/kernel/sched/bore.c
+          test ! -e common/kernel/sched/poc_selector.c
+          test ! -e common/kernel/sched/poc_selector.h
+          test ! -e common/kernel/sched/poc_selector_math.h
+          ! git grep -nE 'CONFIG_SCHED_POC_SELECTOR|sched_poc_selector|poc_selector|sched_bore|CONFIG_SCHED_BORE' -- common
+          ! find common/drivers -type f -iname '*oplus*' -print -quit | grep -q .
+          ! find common/drivers -type f -iname '*reflex*' -print -quit | grep -q .
+          ! git grep -niE 'CONFIG_CPU_FREQ_GOV_REFLEX|cpufreq_reflex|reflex_governor|nomount|no.?mount' -- common
+          test -f common/fs/voidzmount/voidzmount.c
+          grep -q 'CONFIG_VOIDZMOUNT' common/fs/Makefile
+          grep -q 'fs/voidzmount/Kconfig' common/fs/Kconfig
+          git status --short
+          git add common
+          git commit -m "X6886: remove BORE and POC, integrate VoidZMount"
+          git push origin "HEAD:${{ inputs.branch }}"
