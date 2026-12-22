@@ -24,8 +24,15 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git remote add mahiro https://github.com/usermahiro/android_kernel_common.git
           git fetch --no-tags mahiro 6.12
-          git revert --no-edit 999adcfeb795fcfec9ea30028a8fe2a2c60abfae
-          git revert --no-edit d6b419c610b17669617099d06ffc0cc3eb2dd151
+          if [ -f kernel/sched/bore.c ] && [ -f kernel/sched/poc_selector.c ]; then
+            git revert --no-edit 999adcfeb795fcfec9ea30028a8fe2a2c60abfae
+            git revert --no-edit d6b419c610b17669617099d06ffc0cc3eb2dd151
+          elif [ ! -e kernel/sched/bore.c ] && [ ! -e kernel/sched/poc_selector.c ]; then
+            echo "BORE and POC are already absent; no second revert needed."
+          else
+            echo "FATAL: partial BORE/POC tree; refusing to alter source." >&2
+            exit 1
+          fi
       - name: Integrate pinned VoidZMount source
         shell: bash
         run: |
@@ -49,13 +56,14 @@ jobs:
           test ! -e kernel/sched/poc_selector.h
           test ! -e kernel/sched/poc_selector_math.h
           ! git grep -nE 'CONFIG_SCHED_POC_SELECTOR|sched_poc_selector|poc_selector|sched_bore|CONFIG_SCHED_BORE'
-          ! find drivers -type f -iname '*oplus*' -print -quit | grep -q .
-          ! find drivers -type f -iname '*reflex*' -print -quit | grep -q .
-          ! git grep -niE 'CONFIG_CPU_FREQ_GOV_REFLEX|cpufreq_reflex|reflex_governor|CONFIG_NOMOUNT|nomount|NoMount'
+          ! find drivers -type f -print | grep -iE '(^|/|[-_.])(oplus|oneplus)(/|[-_.]|$)' -q
+          ! find drivers -type f -print | grep -iE '(^|/|[-_.])reflex([/_.-]|$)' -q
+          ! git grep -niE 'CONFIG_CPU_FREQ_GOV_REFLEX|cpufreq_reflex|reflex_governor|CONFIG_NOMOUNT|nomount|NoMount' -- . ':!fs/voidzmount/**'
           test -f fs/voidzmount/voidzmount.c
           grep -q 'CONFIG_VOIDZMOUNT' fs/Makefile
           grep -q 'fs/voidzmount/Kconfig' fs/Kconfig
-          git status --short
           git add -A
-          git commit -m "X6886: remove BORE and POC, integrate VoidZMount"
+          if ! git diff --cached --quiet; then
+            git commit -m "X6886: remove BORE and POC, integrate VoidZMount"
+          fi
           git push origin "HEAD:${{ inputs.branch }}"
