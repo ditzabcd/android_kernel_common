@@ -36,7 +36,7 @@ jobs:
           test -f fs/Kconfig
           install -d fs/voidzmount
           for f in Kconfig Makefile voidzmount.c voidzmount.h; do
-            install -m 0644 "/tmp/voidzmount/src/$f" "fs/voidzmount/$f"
+            install -m 0644 "/tmp/voidzmount/kernel/src/$f" "fs/voidzmount/$f"
           done
           grep -q 'obj-$(CONFIG_VOIDZMOUNT) += voidzmount/' fs/Makefile || printf '\nobj-$(CONFIG_VOIDZMOUNT) += voidzmount/\n' >> fs/Makefile
           grep -q 'source "fs/voidzmount/Kconfig"' fs/Kconfig || sed -i '/^endmenu/i source "fs/voidzmount/Kconfig"' fs/Kconfig
