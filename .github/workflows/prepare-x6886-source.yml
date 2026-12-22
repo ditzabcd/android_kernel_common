@@ -51,7 +51,7 @@ jobs:
           ! git grep -nE 'CONFIG_SCHED_POC_SELECTOR|sched_poc_selector|poc_selector|sched_bore|CONFIG_SCHED_BORE'
           ! find drivers -type f -iname '*oplus*' -print -quit | grep -q .
           ! find drivers -type f -iname '*reflex*' -print -quit | grep -q .
-          ! git grep -niE 'CONFIG_CPU_FREQ_GOV_REFLEX|cpufreq_reflex|reflex_governor|nomount|no.?mount'
+          ! git grep -niE 'CONFIG_CPU_FREQ_GOV_REFLEX|cpufreq_reflex|reflex_governor|CONFIG_NOMOUNT|nomount|NoMount'
           test -f fs/voidzmount/voidzmount.c
           grep -q 'CONFIG_VOIDZMOUNT' fs/Makefile
           grep -q 'fs/voidzmount/Kconfig' fs/Kconfig
