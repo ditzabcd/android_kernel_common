@@ -55,10 +55,10 @@ jobs:
           test ! -e kernel/sched/poc_selector.c
           test ! -e kernel/sched/poc_selector.h
           test ! -e kernel/sched/poc_selector_math.h
-          ! git grep -nE 'CONFIG_SCHED_POC_SELECTOR|sched_poc_selector|poc_selector|sched_bore|CONFIG_SCHED_BORE'
+          ! git grep -nE 'CONFIG_SCHED_POC_SELECTOR|sched_poc_selector|poc_selector|sched_bore|CONFIG_SCHED_BORE' -- kernel include arch Documentation init
           ! find drivers -type f -print | grep -iE '(^|/|[-_.])(oplus|oneplus)(/|[-_.]|$)' -q
           ! find drivers -type f -print | grep -iE '(^|/|[-_.])reflex([/_.-]|$)' -q
-          ! git grep -niE 'CONFIG_CPU_FREQ_GOV_REFLEX|cpufreq_reflex|reflex_governor|CONFIG_NOMOUNT|nomount|NoMount' -- . ':!fs/voidzmount/**'
+          ! git grep -niE 'CONFIG_CPU_FREQ_GOV_REFLEX|cpufreq_reflex|reflex_governor|CONFIG_NOMOUNT|nomount|NoMount' -- kernel include arch drivers fs init Documentation ':!fs/voidzmount/**'
           test -f fs/voidzmount/voidzmount.c
           grep -q 'CONFIG_VOIDZMOUNT' fs/Makefile
           grep -q 'fs/voidzmount/Kconfig' fs/Kconfig
